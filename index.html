@@ -62,6 +62,12 @@
   .swatch.line { height: 3px; border: none; border-radius: 2px; }
   .swatch.pt { width: 9px; height: 9px; border-radius: 50%; }
   #note { font-size: 11.5px; color: var(--ink-soft); line-height: 1.45; border-top: 1px solid var(--panel-border); margin-top: 14px; padding-top: 10px; }
+  .map-label { background: none; border: none; }
+  .map-label span {
+    position: absolute; left: 0; bottom: 6px; white-space: nowrap;
+    font-size: 15px; font-weight: 700; color: #111; letter-spacing: .2px;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff;
+  }
   .leaflet-popup-content { font-size: 12.5px; line-height: 1.45; }
   .leaflet-popup-content .ptitle { font-weight: 650; margin-bottom: 4px; font-size: 13px; }
   .leaflet-popup-content table { border-collapse: collapse; }
@@ -167,8 +173,11 @@ function maColor(v) {
 // kind: poly-cat (categorical fill), poly-outline, line, line-cat, point
 // optional: noFill (poly-outline: stroke only, clicks pass through to layers below),
 //           pane ("poly" | "line" | "point") to override the default pane for the kind
+//           label: text drawn on the map at the top-left corner of the layer's largest
+//           polygon; it belongs to the layer, so it shows and hides with the checkbox
 const LAYER_STYLE = {
-  "usfs_gmug/snodgrass_rea":      { kind:"poly-outline", color:"#111111", weight:4, noFill:true, pane:"line" },
+  "usfs_gmug/snodgrass_rea":      { kind:"poly-outline", color:"#111111", weight:4, noFill:true, pane:"line",
+                                    label:"Snodgrass Recreation Emphasis Area" },
   "usfs_gmug/management_areas":   { kind:"poly-cat", field:"Final_DECISION_ManagementArea", color: maColor, fillOp:.42 },
   "usfs_gmug/ros_summer":         { kind:"poly-cat", field:"ROS_Summer_FinalDecision", fillOp:.4 },
   "usfs_gmug/ros_winter":         { kind:"poly-cat", field:"ROS_Winter_FinalDecision", fillOp:.4 },
@@ -247,6 +256,8 @@ map.createPane("polyPane").style.zIndex = 410;
 map.createPane("linePane").style.zIndex = 440;
 map.createPane("pointPane").style.zIndex = 470;
 map.createPane("boundaryPane").style.zIndex = 480;
+map.createPane("labelPane").style.zIndex = 490;
+map.getPane("labelPane").style.pointerEvents = "none";
 
 function popupHtml(layerTitle, props) {
   const rows = [];
@@ -338,6 +349,7 @@ function makeLeafletLayer(key, gj, layerTitle) {
     },
   };
   const leaflet = L.geoJSON(gj, opts);
+  if (cfg.label) addMapLabel(leaflet, cfg.label);
 
   // legend entries
   if (cfg.kind === "poly-cat" && cfg.field) {
@@ -359,6 +371,28 @@ function makeLeafletLayer(key, gj, layerTitle) {
     legend.push({ label: "", color: cfg.color, cls: "swatch line" });
   }
   return { leaflet, legend };
+}
+
+// Map label pinned just above the top-left corner of the group's largest polygon.
+function addMapLabel(group, text) {
+  let best = null, bestArea = -1;
+  group.eachLayer(l => {
+    if (!l.getBounds) return;
+    const b = l.getBounds();
+    const a = (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest());
+    if (a > bestArea) { bestArea = a; best = l; }
+  });
+  if (!best) return;
+  const b = best.getBounds();
+  const h = b.getNorth() - b.getSouth(), w = b.getEast() - b.getWest();
+  // "top-left" = the vertex furthest up and to the left, relative to the shape's extent
+  let corner = null, score = -Infinity;
+  for (const ll of best.getLatLngs().flat(3)) {
+    const sc = (ll.lat - b.getSouth()) / h - (ll.lng - b.getWest()) / w;
+    if (sc > score) { score = sc; corner = ll; }
+  }
+  group.addLayer(L.marker(corner, { pane: "labelPane", interactive: false, keyboard: false,
+    icon: L.divIcon({ className: "map-label", html: `<span>${text}</span>`, iconSize: null }) }));
 }
 
 async function loadGeoJSON(path) {
