@@ -165,7 +165,10 @@ function maColor(v) {
 
 // ---------- per-layer display config ----------
 // kind: poly-cat (categorical fill), poly-outline, line, line-cat, point
+// optional: noFill (poly-outline: stroke only, clicks pass through to layers below),
+//           pane ("poly" | "line" | "point") to override the default pane for the kind
 const LAYER_STYLE = {
+  "usfs_gmug/snodgrass_rea":      { kind:"poly-outline", color:"#111111", weight:4, noFill:true, pane:"line" },
   "usfs_gmug/management_areas":   { kind:"poly-cat", field:"Final_DECISION_ManagementArea", color: maColor, fillOp:.42 },
   "usfs_gmug/ros_summer":         { kind:"poly-cat", field:"ROS_Summer_FinalDecision", fillOp:.4 },
   "usfs_gmug/ros_winter":         { kind:"poly-cat", field:"ROS_Winter_FinalDecision", fillOp:.4 },
@@ -308,12 +311,12 @@ function makeLeafletLayer(key, gj, layerTitle) {
   };
 
   const opts = {
-    pane: (cfg.kind === "line" || cfg.kind === "line-cat") ? panes.line
+    pane: cfg.pane ? panes[cfg.pane] : (cfg.kind === "line" || cfg.kind === "line-cat") ? panes.line
         : cfg.kind === "point" ? panes.point : panes.poly,
     style: f => {
       const c = colorFor(f.properties);
       if (cfg.kind === "poly-cat") return { color: "#5f5b54", weight: .7, fillColor: c, fillOpacity: cfg.fillOp ?? .4 };
-      if (cfg.kind === "poly-outline") return { color: cfg.color, weight: cfg.weight ?? 1, dashArray: cfg.dash, fill: true, fillOpacity: 0.02 };
+      if (cfg.kind === "poly-outline") return { color: cfg.color, weight: cfg.weight ?? 1, dashArray: cfg.dash, fill: !cfg.noFill, fillOpacity: 0.02 };
       return { color: c, weight: cfg.weight ?? 2, dashArray: cfg.dash };
     },
     pointToLayer: (f, latlng) => L.circleMarker(latlng, {

@@ -141,6 +141,25 @@ def read_kmz(path, skip_folders=()):
     return gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
 
 
+def snodgrass_rea(gdb, layer):
+    """Dissolved outline of the Snodgrass REA (see catalog note in build_catalog)."""
+    ma = gpd.read_file(gdb, layer=layer)
+    rea = ma[ma["Final_DECISION_ManagementArea"].astype(str).str.contains("4.2", regex=False)]
+    snod = rea[rea["Final_AltB_UniquePlaceName"] == "Snodgrass Mountain Area"]
+    # The Snodgrass Mountain polygons plus every REA polygon touching them (one hop:
+    # that adds the Schofield Pass strip and nothing else).
+    core = rea[rea.intersects(snod.union_all().buffer(1))].union_all()
+    rows = [{"Name": "Snodgrass Recreation Emphasis Area", "geometry": core}]
+    # Detached Schofield Pass sliver north of the main block (~3.2 ac in the source).
+    det = rea[(rea["Final_AltB_UniquePlaceName"] == "Schofield Pass Rec Emphasis Area")
+              & (rea["Final_AltB_GIS_Acres"].round(1) == 3.2)]
+    for g in det.geometry:
+        rows.append({"Name": "Snodgrass REA — detached Schofield Pass piece", "geometry": g})
+    out = gpd.GeoDataFrame(rows, geometry="geometry", crs=ma.crs)
+    out["GIS_Acres"] = (out.to_crs(GPKG_CRS).area / 4046.8564).round(1)
+    return out
+
+
 def build_catalog(raw, qfield):
     gdb = os.path.join(raw, "GMUG Forest Plan 2024",
                        "GMUG_ForestPlan_FinalDecision_DataFeatures_20240613.gdb")
@@ -157,6 +176,14 @@ def build_catalog(raw, qfield):
                       hold=hold, loader=loader))
 
     # --- US Forest Service: GMUG Forest Plan 2024 (Final Decision) ---
+    # Snodgrass REA outline (derived): the three contiguous MA polygons around
+    # Snodgrass Mountain (2.1/4.2 + 4.2 "Snodgrass Mountain Area" and the 4.2
+    # Schofield Pass strip along Gothic Rd) dissolved into one outer boundary, plus
+    # the small detached Schofield Pass piece kept as its own shape.
+    add(gdb, "GMUG_MAs_FinalDecision_20240613", "usfs_gmug",
+        "snodgrass_rea", "Snodgrass Recreation Emphasis Area",
+        ["Name", "GIS_Acres"], default=True,
+        loader=lambda: snodgrass_rea(gdb, "GMUG_MAs_FinalDecision_20240613"))
     add(gdb, "GMUG_MAs_FinalDecision_20240613", "usfs_gmug",
         "management_areas", "Management Areas",
         ["Final_DECISION_ManagementArea", "Final_Decision_MA_Description",

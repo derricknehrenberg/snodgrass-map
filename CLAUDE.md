@@ -98,3 +98,8 @@ After a data rebuild: commit + push (Pages redeploys automatically), and copy
 - Mt. CB Water & San `reservoirs_proposed.shp` has no `.prj`; its coordinates are
   UTM 13N (checked 2026-10-20 despite the district's system being Web Mercator),
   so the catalog assigns EPSG:26913. The source-water layers ship with a 3857 `.prj`.
+- `usfs_gmug/snodgrass_rea` is derived, not a source layer: `snodgrass_rea()` in
+  `clip_layers.py` dissolves the MA polygons named "Snodgrass Mountain Area" (2.1/4.2
+  and 4.2) plus the REA polygons touching them (the Schofield Pass strip) into one
+  outline, and keeps the detached ~3.2 ac Schofield Pass piece as its own feature.
+  Drawn as a black stroke-only outline (`noFill`) so clicks pass through to the MAs.

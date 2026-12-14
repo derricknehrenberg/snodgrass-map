@@ -5,6 +5,14 @@
       "title": "US Forest Service \u2014 GMUG Forest Plan 2024",
       "layers": [
         {
+          "name": "snodgrass_rea",
+          "title": "Snodgrass Recreation Emphasis Area",
+          "path": "data/usfs_gmug/snodgrass_rea.geojson",
+          "geometry": "Polygon",
+          "features": 2,
+          "default": true
+        },
+        {
           "name": "management_areas",
           "title": "Management Areas",
           "path": "data/usfs_gmug/management_areas.geojson",
